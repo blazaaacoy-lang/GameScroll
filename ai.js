@@ -1,7 +1,7 @@
 
 /* =====================================
    GAMESCROLL AI CONTROLLER
-   Free AI + Geyu Gemini AI
+   Free AI + Geyu AI
 ===================================== */
 
 let selectedAI = "free";
@@ -9,37 +9,39 @@ let bgImageData = "";
 let charImageData = "";
 let lastGeneratedHtml = "";
 
-function getElement(id) {
-  return document.getElementById(id);
+const aiGet = id => document.getElementById(id);
+
+function aiToast(message) {
+  if (typeof toast === "function") toast(message);
 }
 
 function setAI(mode) {
   selectedAI = mode === "geyu" ? "geyu" : "free";
 
   document.querySelectorAll(".ai-chip").forEach(chip => {
-    const active = chip.dataset.ai === selectedAI;
-    chip.classList.toggle("active", active);
+    chip.classList.toggle(
+      "active",
+      chip.dataset.ai === selectedAI
+    );
   });
 
-  const label = getElement("aiStatus");
+  const label = aiGet("aiStatus");
 
   if (label) {
     label.textContent = selectedAI === "geyu"
-      ? "Geyu has been strengthened by Gemini"
+      ? "Geyu AI powered by Gemini"
       : "Free AI - Local Generator";
   }
 
   refreshGeyuQuota();
 }
 
-document.querySelectorAll(".ai-chip").forEach(chip => {
-  chip.addEventListener("click", () => {
-    setAI(chip.dataset.ai);
-  });
-});
-
 async function getFirebaseToken() {
-  const user = window.firebase?.auth?.().currentUser;
+  if (!window.firebase || !firebase.auth) {
+    throw new Error("Firebase belum siap.");
+  }
+
+  const user = firebase.auth().currentUser;
 
   if (!user) {
     throw new Error("Silakan login terlebih dahulu.");
@@ -49,17 +51,19 @@ async function getFirebaseToken() {
 }
 
 async function refreshGeyuQuota() {
-  const quotaLabel = getElement("geyuQuota");
+  const label = aiGet("geyuQuota");
 
-  if (!quotaLabel) return;
+  if (!label) return;
 
   try {
     const token = await getFirebaseToken();
 
     const response = await fetch("/api/quota", {
+      method: "GET",
       headers: {
         Authorization: "Bearer " + token
-      }
+      },
+      cache: "no-store"
     });
 
     const data = await response.json();
@@ -68,11 +72,11 @@ async function refreshGeyuQuota() {
       throw new Error(data.error || "Gagal membaca kuota.");
     }
 
-    quotaLabel.textContent =
-      "Kuota Geyu: " + data.remaining + "/5";
+    label.textContent =
+      "Kuota Geyu: " + data.remaining + "/" + data.limit;
 
   } catch (error) {
-    quotaLabel.textContent = "Kuota Geyu: Login diperlukan";
+    label.textContent = "Kuota Geyu: Login diperlukan";
   }
 }
 
@@ -100,10 +104,10 @@ async function generateWithGeyu(prompt) {
 function previewGame(html) {
   lastGeneratedHtml = html;
 
-  const preview = getElement("aiPreview");
+  const preview = aiGet("aiPreview");
 
   if (!preview) {
-    throw new Error("Elemen preview aiPreview tidak ditemukan.");
+    throw new Error("Preview tidak ditemukan.");
   }
 
   preview.innerHTML = "";
@@ -114,23 +118,78 @@ function previewGame(html) {
   frame.style.height = "420px";
   frame.style.border = "0";
   frame.style.borderRadius = "14px";
+
   frame.setAttribute("sandbox", "allow-scripts");
+  frame.setAttribute("title", "Preview Game");
+
   frame.srcdoc = html;
 
   preview.appendChild(frame);
 
-  const publish = getElement("publishBtn");
+  const publish = aiGet("publishBtn");
+
   if (publish) publish.disabled = false;
 }
 
-async function generateGame() {
-  const promptInput = getElement("promptInput");
-  const button = getElement("generateBtn");
+function readImage(file, callback) {
+  if (!file) return;
 
-  const prompt = promptInput?.value.trim();
+  if (!file.type.startsWith("image/")) {
+    return aiToast("File harus berupa gambar.");
+  }
+
+  if (file.size > 2 * 1024 * 1024) {
+    return aiToast("Ukuran gambar maksimal 2 MB.");
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    callback(reader.result);
+    renderImagePreview();
+  };
+
+  reader.onerror = () => {
+    aiToast("Gagal membaca gambar.");
+  };
+
+  reader.readAsDataURL(file);
+}
+
+function renderImagePreview() {
+  const preview = aiGet("imgPreview");
+
+  if (!preview) return;
+
+  preview.innerHTML = "";
+
+  if (bgImageData) {
+    const img = document.createElement("img");
+    img.src = bgImageData;
+    img.alt = "Background";
+    img.style.width = "90px";
+    img.style.height = "70px";
+    img.style.objectFit = "cover";
+    preview.appendChild(img);
+  }
+
+  if (charImageData) {
+    const img = document.createElement("img");
+    img.src = charImageData;
+    img.alt = "Karakter";
+    img.style.width = "90px";
+    img.style.height = "70px";
+    img.style.objectFit = "cover";
+    preview.appendChild(img);
+  }
+}
+
+function generateGame() {
+  const prompt = aiGet("promptInput")?.value.trim();
+  const button = aiGet("generateBtn");
 
   if (!prompt) {
-    return toast("Tulis deskripsi game terlebih dahulu.");
+    return aiToast("Tulis deskripsi game terlebih dahulu.");
   }
 
   if (button) {
@@ -138,59 +197,62 @@ async function generateGame() {
     button.textContent = "Membuat game...";
   }
 
-  try {
-    let html;
+  const task = async () => {
+    try {
+      let html;
 
-    if (selectedAI === "free") {
-      const result = window.FreeAI.generate(prompt);
-      html = result.html;
-    } else {
-      html = await generateWithGeyu(prompt);
+      if (selectedAI === "free") {
+        if (!window.FreeAI) {
+          throw new Error("Free AI belum dimuat.");
+        }
+
+        const result = window.FreeAI.generate(prompt);
+        html = result.html;
+      } else {
+        html = await generateWithGeyu(prompt);
+      }
+
+      previewGame(html);
+      aiToast("Game berhasil dibuat!");
+
+    } catch (error) {
+      console.error("AI ERROR:", error);
+      aiToast(error.message || "Gagal membuat game.");
+
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = "✨ Generate Game";
+      }
+
+      refreshGeyuQuota();
+      if (typeof updateEconomyHUD === "function") {
+        updateEconomyHUD();
+      }
     }
+  };
 
-    previewGame(html);
-
-    toast("Game berhasil dibuat!");
-
-    await refreshGeyuQuota();
-
-  } catch (error) {
-    console.error(error);
-
-    toast(
-      error.message ||
-      "Geyu AI sedang sibuk. Silakan tunggu hingga layanan tersedia kembali atau gunakan Free AI."
-    );
-
-  } finally {
-    if (button) {
-      button.disabled = false;
-      button.textContent = "Generate Game";
-    }
-  }
-}
-
-const generateButton = getElement("generateBtn");
-
-if (generateButton) {
-  generateButton.addEventListener("click", generateGame);
+  task();
 }
 
 function publishGeneratedGame() {
   if (!lastGeneratedHtml) {
-    return toast("Buat game terlebih dahulu.");
+    return aiToast("Buat game terlebih dahulu.");
   }
 
   const user = typeof me === "function" ? me() : null;
 
   if (!user) {
-    return toast("Login terlebih dahulu.");
+    return aiToast("Login terlebih dahulu.");
   }
 
-  const title = getElement("pubTitle")?.value.trim()
-    || "Game Baru";
+  if (!Array.isArray(DB.games)) {
+    DB.games = [];
+  }
 
-  const bio = getElement("pubBio")?.value.trim() || "";
+  const title = aiGet("pubTitle")?.value.trim() || "Game Baru";
+  const bio = aiGet("pubBio")?.value.trim() || "";
+  const thumb = aiGet("pubThumb")?.value.trim() || "🎮";
 
   const game = {
     id: typeof uid === "function"
@@ -200,7 +262,7 @@ function publishGeneratedGame() {
     creatorId: user.id,
     title,
     bio,
-    thumb: "",
+    thumb,
     html: lastGeneratedHtml,
     type: selectedAI,
     likes: [],
@@ -213,17 +275,22 @@ function publishGeneratedGame() {
 
   lastGeneratedHtml = "";
 
-  if (getElement("aiPreview")) {
-    getElement("aiPreview").innerHTML = "";
+  if (aiGet("aiPreview")) {
+    aiGet("aiPreview").textContent =
+      "Hasil game akan muncul di sini...";
   }
 
-  if (getElement("pubTitle")) {
-    getElement("pubTitle").value = "";
-  }
+  ["pubTitle", "pubBio", "pubThumb", "promptInput"].forEach(id => {
+    if (aiGet(id)) aiGet(id).value = "";
+  });
 
-  if (getElement("pubBio")) {
-    getElement("pubBio").value = "";
-  }
+  bgImageData = "";
+  charImageData = "";
+
+  if (aiGet("bgFile")) aiGet("bgFile").value = "";
+  if (aiGet("charFile")) aiGet("charFile").value = "";
+
+  renderImagePreview();
 
   if (typeof renderFeed === "function") {
     renderFeed();
@@ -233,18 +300,57 @@ function publishGeneratedGame() {
     closeAllPages();
   }
 
-  toast("Game berhasil diterbitkan!");
+  aiToast("Game berhasil diterbitkan!");
 }
 
-const publishButton = getElement("publishBtn");
+function clearAIDraft() {
+  lastGeneratedHtml = "";
+  bgImageData = "";
+  charImageData = "";
 
-if (publishButton) {
-  publishButton.addEventListener("click", publishGeneratedGame);
+  ["promptInput", "pubTitle", "pubBio", "pubThumb"].forEach(id => {
+    if (aiGet(id)) aiGet(id).value = "";
+  });
+
+  if (aiGet("bgFile")) aiGet("bgFile").value = "";
+  if (aiGet("charFile")) aiGet("charFile").value = "";
+
+  if (aiGet("aiPreview")) {
+    aiGet("aiPreview").textContent =
+      "Hasil game akan muncul di sini...";
+  }
+
+  renderImagePreview();
+
+  aiToast("Draft berhasil dibersihkan.");
 }
+
+aiGet("generateBtn")?.addEventListener("click", generateGame);
+aiGet("publishBtn")?.addEventListener("click", publishGeneratedGame);
+aiGet("clearDataBtn")?.addEventListener("click", clearAIDraft);
+
+aiGet("bgFile")?.addEventListener("change", event => {
+  readImage(event.target.files[0], data => {
+    bgImageData = data;
+  });
+});
+
+aiGet("charFile")?.addEventListener("change", event => {
+  readImage(event.target.files[0], data => {
+    charImageData = data;
+  });
+});
+
+document.querySelectorAll(".ai-chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    setAI(chip.dataset.ai);
+  });
+});
 
 window.setAI = setAI;
 window.generateGame = generateGame;
 window.refreshGeyuQuota = refreshGeyuQuota;
 window.publishGeneratedGame = publishGeneratedGame;
+window.clearAIDraft = clearAIDraft;
 
 setAI("free");
