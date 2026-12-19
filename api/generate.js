@@ -1,0 +1,195 @@
+
+const admin = require("firebase-admin");
+
+function getAdmin() {
+  if (admin.apps.length) return admin;
+
+  const serviceAccount = JSON.parse(
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON
+  );
+
+  admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount),
+    databaseURL: process.env.FIREBASE_DATABASE_URL
+  });
+
+  return admin;
+}
+
+async function verifyUser(req) {
+  const authorization = req.headers.authorization || "";
+  const token = authorization.startsWith("Bearer ")
+    ? authorization.slice(7)
+    : "";
+
+  if (!token) throw new Error("LOGIN_REQUIRED");
+
+  const firebase = getAdmin();
+  return firebase.auth().verifyIdToken(token);
+}
+
+async function reserveQuota(uid) {
+  const db = getAdmin().database();
+  const ref = db.ref(`gamescroll/quotas/${uid}`);
+
+  const result = await ref.transaction(current => {
+    current = current || { used: 0 };
+
+    if ((current.used || 0) >= 5) return;
+
+    return {
+      used: (current.used || 0) + 1,
+      updatedAt: Date.now()
+    };
+  });
+
+  if (!result.committed) {
+    throw new Error("QUOTA_LIMIT");
+  }
+
+  return ref;
+}
+
+async function rollbackQuota(ref) {
+  await ref.transaction(current => {
+    if (!current) return current;
+
+    return {
+      ...current,
+      used: Math.max(0, (current.used || 0) - 1),
+      updatedAt: Date.now()
+    };
+  });
+}
+
+function send(res, status, data) {
+  return res.status(status).json(data);
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method !== "POST") {
+    return send(res, 405, { error: "Method not allowed" });
+  }
+
+  if (!process.env.GEMINI_API_KEY) {
+    return send(res, 500, { error: "GEMINI_API_KEY belum diatur." });
+  }
+
+  if (
+    !process.env.FIREBASE_SERVICE_ACCOUNT_JSON ||
+    !process.env.FIREBASE_DATABASE_URL
+  ) {
+    return send(res, 500, {
+      error: "Konfigurasi Firebase server belum lengkap."
+    });
+  }
+
+  let quotaRef = null;
+
+  try {
+    const user = await verifyUser(req);
+    const prompt = String(req.body?.prompt || "").trim();
+
+    if (!prompt) {
+      return send(res, 400, { error: "Prompt game masih kosong." });
+    }
+
+    if (prompt.length > 2500) {
+      return send(res, 400, { error: "Prompt maksimal 2500 karakter." });
+    }
+
+    quotaRef = await reserveQuota(user.uid);
+
+    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{
+              text:
+                "You are Geyu AI, a game generator for GameScroll. " +
+                "Generate one complete, playable, self-contained HTML game. " +
+                "Return HTML only, without Markdown fences or explanations. " +
+                "Include CSS and JavaScript inside the HTML. " +
+                "Make it mobile-friendly, responsive, and playable with touch controls. " +
+                "Do not include external scripts, external tracking, or network requests."
+            }]
+          },
+          contents: [{
+            role: "user",
+            parts: [{
+              text: "Buat game berdasarkan permintaan ini:\n" + prompt
+            }]
+          }],
+          generationConfig: {
+            temperature: 0.8,
+            maxOutputTokens: 8192
+          }
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data?.error?.message || "Gemini gagal menghasilkan game."
+      );
+    }
+
+    let html = data?.candidates?.[0]?.content?.parts
+      ?.map(part => part.text || "")
+      .join("")
+      .trim();
+
+    if (!html) {
+      throw new Error("Gemini tidak mengembalikan kode game.");
+    }
+
+    html = html
+      .replace(/^```html\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/\s*```$/, "")
+      .trim();
+
+    if (!/<html[\s>]|<!doctype html/i.test(html)) {
+      throw new Error("Hasil Gemini bukan dokumen HTML lengkap.");
+    }
+
+    return send(res, 200, {
+      success: true,
+      html,
+      remaining: Math.max(
+        0,
+        5 - ((await quotaRef.get()).val()?.used || 0)
+      )
+    });
+
+  } catch (error) {
+    if (quotaRef) {
+      try {
+        await rollbackQuota(quotaRef);
+      } catch (_) {}
+    }
+
+    if (error.message === "LOGIN_REQUIRED") {
+      return send(res, 401, { error: "Silakan login terlebih dahulu." });
+    }
+
+    if (error.message === "QUOTA_LIMIT") {
+      return send(res, 429, {
+        error: "Kuota Geyu AI lu sudah habis. Maksimal 5 game."
+      });
+    }
+
+    console.error("GEYU_GENERATE_ERROR:", error.message);
+
+    return send(res, 502, {
+      error: "Geyu AI sedang sibuk. Silakan tunggu hingga layanan tersedia kembali atau gunakan Free AI."
+    });
+  }
+};
