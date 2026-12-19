@@ -27,6 +27,12 @@ function renderFeed() {
           : `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#666;"><div style="font-size:64px;">${g.thumb || '🎮'}</div><div>${g.title}</div></div>`
         }
       </div>
+            <button
+        class="restart-game-btn"
+        onclick="restartGame('${g.id}')"
+        style="margin:8px;padding:8px 14px;border-radius:8px;cursor:pointer">
+        ↻ Restart Game
+      </button>
       <div class="post-info">
         <div class="creator" onclick="openProfile('${g.creatorId}')">
           <img src="${ppDataURL(creator.pp)}">
@@ -108,3 +114,28 @@ function toggleFollow(uidToFollow, btn) {
   else { DB.follows[myId].push(uidToFollow); btn.textContent = 'Following'; btn.classList.add('following'); }
   save();
 }
+function restartGame(gameId) {
+  const game = DB.games.find(g => g.id === gameId);
+
+  if (!game || !game.html) {
+    return toast("Game tidak ditemukan.");
+  }
+
+  const container = document.getElementById("gv_" + gameId);
+  if (!container) return;
+
+  const frame = container.querySelector("iframe");
+
+  if (!frame) {
+    return toast("Game belum tersedia.");
+  }
+
+  frame.srcdoc = "";
+  requestAnimationFrame(() => {
+    frame.srcdoc = game.html;
+  });
+
+  toast("Game berhasil diulang!");
+}
+
+window.restartGame = restartGame;
