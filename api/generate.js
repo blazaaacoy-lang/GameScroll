@@ -59,7 +59,9 @@ async function reserveJatah(uid, cost) {
   });
 
   if (!result.committed) {
-    const balance = Number(result.snapshot.val()) || STARTING_JATAH;
+    const balance = result.snapshot.val() === null
+  ? STARTING_JATAH
+  : Number(result.snapshot.val()) || 0;
 
     if (balance < cost) {
       throw new Error("JATAH_NOT_ENOUGH");
