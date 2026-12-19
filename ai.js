@@ -109,13 +109,42 @@ function buildPrompt(prompt) {
 }
 
 async function getFirebaseToken() {
-  const user = firebase.auth().currentUser;
+  const auth = firebase.auth();
+
+  // Tunggu Firebase memulihkan sesi login.
+  let user = auth.currentUser;
 
   if (!user) {
-    throw new Error("Silakan login terlebih dahulu.");
+    user = await new Promise((resolve, reject) => {
+      let unsubscribe = null;
+
+      const timeout = setTimeout(() => {
+        if (unsubscribe) unsubscribe();
+        reject(new Error(
+          "Sesi login Firebase belum tersedia. Coba login ulang."
+        ));
+      }, 10000);
+
+      unsubscribe = auth.onAuthStateChanged(
+        firebaseUser => {
+          clearTimeout(timeout);
+          if (unsubscribe) unsubscribe();
+          resolve(firebaseUser);
+        },
+        error => {
+          clearTimeout(timeout);
+          if (unsubscribe) unsubscribe();
+          reject(error);
+        }
+      );
+    });
   }
 
-  return user.getIdToken();
+  if (!user) {
+    throw new Error("Silakan login ulang terlebih dahulu.");
+  }
+
+  return await user.getIdToken();
 }
 
 async function generateWithGeyu(prompt) {
