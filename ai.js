@@ -154,7 +154,7 @@ async function generateWithGeyu(prompt) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: "Bearer " + token
+      "Authorization": "Bearer " + token
     },
     body: JSON.stringify({
       prompt: buildPrompt(prompt),
@@ -162,15 +162,42 @@ async function generateWithGeyu(prompt) {
     })
   });
 
-  const data = await response.json();
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(
+      "Server Geyu mengirim respons yang tidak valid."
+    );
+  }
 
   if (!response.ok) {
-    throw new Error(data.error || "Geyu AI gagal.");
+    if (response.status === 401) {
+      throw new Error(
+        "Sesi login Firebase tidak valid. Coba login ulang."
+      );
+    }
+
+    if (response.status === 429) {
+      throw new Error(
+        data.error || "Permintaan Geyu sedang dibatasi."
+      );
+    }
+
+    throw new Error(
+      data.error || "Geyu gagal membuat game."
+    );
+  }
+
+  if (!data.html || typeof data.html !== "string") {
+    throw new Error(
+      "Geyu tidak memberikan kode HTML game."
+    );
   }
 
   return data.html;
 }
-
 function previewGame(html) {
   lastGeneratedHtml = html;
 
