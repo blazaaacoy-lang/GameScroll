@@ -243,17 +243,22 @@ async function generateGame() {
 
   // Potong jatah sementara. Jika generate gagal, kembalikan.
 
+  
   try {
-    const html = await generateWithGeyu(prompt);
+    const result = await generateWithGeyu(prompt);
 
-    previewGame(html);
+    previewGame(result.html);
+
+    if (me()) {
+      DB.jatah[me().id] = Number(result.jatah);
+      save();
+    }
 
     aiMessage(
       "Game berhasil dibuat! Jatah terpakai: " + result.cost
     );
 
   } catch (error) {
-
     console.error(error);
     aiMessage(error.message || "Geyu AI gagal membuat game.");
 
