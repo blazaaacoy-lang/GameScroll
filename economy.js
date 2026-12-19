@@ -205,3 +205,50 @@ window.spendJatah = spendJatah;
 window.refundJatah = refundJatah;
 window.exchangeYucon = exchangeYucon;
 window.updateEconomyHUD = updateEconomyHUD;
+// =====================================
+// YUCON SHOP
+// =====================================
+
+function renderShop() {
+  const shop = document.getElementById("shopBody");
+  if (!shop) return;
+
+  if (!me()) {
+    shop.innerHTML = "<p>Login terlebih dahulu.</p>";
+    return;
+  }
+
+  shop.innerHTML = `
+    <div style="padding:16px">
+      <h2>💰 Yucon Shop</h2>
+
+      <div style="padding:15px;background:#222;border-radius:12px;margin:12px 0">
+        <h3>Saldo Yucon</h3>
+        <h2 id="shopYucon">${getYucon().toLocaleString("id-ID")}</h2>
+      </div>
+
+      <div style="padding:15px;background:#222;border-radius:12px">
+        <h3>⚡ Tukar Yucon</h3>
+        <p>500 Yucon = 1 Jatah</p>
+        <p>Jatah sekarang: <b id="shopJatah">${getJatah()}</b></p>
+
+        <button
+          onclick="exchangeYuconFromShop()"
+          style="width:100%;padding:12px;border:0;border-radius:8px;cursor:pointer">
+          Tukar 500 Yucon
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function exchangeYuconFromShop() {
+  const result = exchangeYucon();
+
+  toast(result.msg);
+  renderShop();
+  updateEconomyHUD();
+}
+
+window.renderShop = renderShop;
+window.exchangeYuconFromShop = exchangeYuconFromShop;
