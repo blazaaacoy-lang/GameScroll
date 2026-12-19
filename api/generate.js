@@ -1,6 +1,9 @@
 
 const admin = require("firebase-admin");
 
+const LIMIT = 5;
+const TIMEZONE = "Asia/Jakarta";
+
 function getAdmin() {
   if (admin.apps.length) return admin;
 
@@ -16,29 +19,62 @@ function getAdmin() {
   return admin;
 }
 
+function getTodayWIB() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date());
+
+  const values = {};
+
+  for (const part of parts) {
+    values[part.type] = part.value;
+  }
+
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 async function verifyUser(req) {
   const authorization = req.headers.authorization || "";
+
   const token = authorization.startsWith("Bearer ")
     ? authorization.slice(7)
     : "";
 
-  if (!token) throw new Error("LOGIN_REQUIRED");
+  if (!token) {
+    throw new Error("LOGIN_REQUIRED");
+  }
 
   const firebase = getAdmin();
+
   return firebase.auth().verifyIdToken(token);
 }
 
 async function reserveQuota(uid) {
   const db = getAdmin().database();
+
   const ref = db.ref(`gamescroll/quotas/${uid}`);
+  const today = getTodayWIB();
 
   const result = await ref.transaction(current => {
-    current = current || { used: 0 };
+    if (!current || current.day !== today) {
+      current = {
+        used: 0,
+        day: today
+      };
+    }
 
-    if ((current.used || 0) >= 5) return;
+    const used = Number(current.used) || 0;
+
+    if (used >= LIMIT) {
+      return;
+    }
 
     return {
-      used: (current.used || 0) + 1,
+      used: used + 1,
+      day: today,
       updatedAt: Date.now()
     };
   });
@@ -47,16 +83,21 @@ async function reserveQuota(uid) {
     throw new Error("QUOTA_LIMIT");
   }
 
-  return ref;
+  return {
+    ref,
+    day: today
+  };
 }
 
-async function rollbackQuota(ref) {
-  await ref.transaction(current => {
-    if (!current) return current;
+async function rollbackQuota(quota) {
+  await quota.ref.transaction(current => {
+    if (!current || current.day !== quota.day) {
+      return current;
+    }
 
     return {
       ...current,
-      used: Math.max(0, (current.used || 0) - 1),
+      used: Math.max(0, (Number(current.used) || 0) - 1),
       updatedAt: Date.now()
     };
   });
@@ -68,11 +109,15 @@ function send(res, status, data) {
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
-    return send(res, 405, { error: "Method not allowed" });
+    return send(res, 405, {
+      error: "Method not allowed"
+    });
   }
 
   if (!process.env.GEMINI_API_KEY) {
-    return send(res, 500, { error: "GEMINI_API_KEY belum diatur." });
+    return send(res, 500, {
+      error: "GEMINI_API_KEY belum diatur."
+    });
   }
 
   if (
@@ -84,21 +129,26 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  let quotaRef = null;
+  let reservedQuota = null;
 
   try {
     const user = await verifyUser(req);
+
     const prompt = String(req.body?.prompt || "").trim();
 
     if (!prompt) {
-      return send(res, 400, { error: "Prompt game masih kosong." });
+      return send(res, 400, {
+        error: "Prompt game masih kosong."
+      });
     }
 
     if (prompt.length > 2500) {
-      return send(res, 400, { error: "Prompt maksimal 2500 karakter." });
+      return send(res, 400, {
+        error: "Prompt maksimal 2500 karakter."
+      });
     }
 
-    quotaRef = await reserveQuota(user.uid);
+    reservedQuota = await reserveQuota(user.uid);
 
     const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
@@ -106,7 +156,9 @@ module.exports = async function handler(req, res) {
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json"
+        },
         body: JSON.stringify({
           systemInstruction: {
             parts: [{
@@ -160,36 +212,47 @@ module.exports = async function handler(req, res) {
       throw new Error("Hasil Gemini bukan dokumen HTML lengkap.");
     }
 
+    const quotaSnapshot = await reservedQuota.ref.get();
+    const quotaData = quotaSnapshot.val() || {};
+
+    const used = quotaData.day === reservedQuota.day
+      ? Number(quotaData.used) || 0
+      : 0;
+
     return send(res, 200, {
       success: true,
       html,
-      remaining: Math.max(
-        0,
-        5 - ((await quotaRef.get()).val()?.used || 0)
-      )
+      remaining: Math.max(0, LIMIT - used),
+      limit: LIMIT,
+      day: reservedQuota.day,
+      timezone: TIMEZONE
     });
 
   } catch (error) {
-    if (quotaRef) {
+    if (reservedQuota) {
       try {
-        await rollbackQuota(quotaRef);
-      } catch (_) {}
+        await rollbackQuota(reservedQuota);
+      } catch (rollbackError) {
+        console.error("GEYU_ROLLBACK_ERROR:", rollbackError.message);
+      }
     }
 
     if (error.message === "LOGIN_REQUIRED") {
-      return send(res, 401, { error: "Silakan login terlebih dahulu." });
+      return send(res, 401, {
+        error: "Silakan login terlebih dahulu."
+      });
     }
 
     if (error.message === "QUOTA_LIMIT") {
       return send(res, 429, {
-        error: "Kuota Geyu AI lu sudah habis. Maksimal 5 game."
+        error: "Kuota Geyu AI lu sudah habis. Maksimal 5 game per hari."
       });
     }
 
     console.error("GEYU_GENERATE_ERROR:", error.message);
 
     return send(res, 502, {
-      error: "Geyu AI sedang sibuk. Silakan tunggu hingga layanan tersedia kembali atau gunakan Free AI."
+      error: "Geyu AI sedang sibuk. Silakan coba lagi atau gunakan Free AI."
     });
   }
 };
