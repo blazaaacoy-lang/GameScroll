@@ -10,5 +10,15 @@ const firebaseConfig = {
   measurementId: "G-MCL97D5D4D"
 };
 
-firebase.initializeApp(firebaseConfig);
+if (!firebase.apps.length) {
+  firebase.initializeApp(firebaseConfig);
+}
+
 const database = firebase.database();
+const firebaseAuth = firebase.auth();
+
+firebaseAuth.setPersistence(
+  firebase.auth.Auth.Persistence.LOCAL
+).catch(error => {
+  console.error("Firebase persistence:", error);
+});
