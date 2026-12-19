@@ -1,10 +1,14 @@
 
+/* =====================================
+   GAMESCROLL APP NAVIGATION
+===================================== */
+
 document.querySelectorAll(".nav-item").forEach(item => {
   item.onclick = () => {
     const nav = item.dataset.nav;
 
-    document.querySelectorAll(".nav-item").forEach(n => {
-      n.classList.remove("active");
+    document.querySelectorAll(".nav-item").forEach(button => {
+      button.classList.remove("active");
     });
 
     item.classList.add("active");
@@ -19,42 +23,68 @@ document.querySelectorAll(".nav-item").forEach(item => {
 
     if (nav === "create") {
       openPage("createPage");
-      updateTokenDisplay();
-      refreshGeyuQuota();
+
+      if (typeof updateEconomyHUD === "function") {
+        updateEconomyHUD();
+      }
+
+      if (typeof refreshGeyuQuota === "function") {
+        refreshGeyuQuota();
+      }
     }
 
     if (nav === "profile" && me()) {
       openPage("profilePage");
-      renderProfile(me().id);
+
+      if (typeof renderProfile === "function") {
+        renderProfile(me().id);
+      }
     }
   };
 });
 
-document.getElementById("searchBtn").onclick = () => {
+document.getElementById("searchBtn")?.addEventListener("click", () => {
   openPage("searchPage");
-};
+});
 
-document.getElementById("createBtn").onclick = () => {
+document.getElementById("createBtn")?.addEventListener("click", () => {
   openPage("createPage");
-  updateTokenDisplay();
-  refreshGeyuQuota();
-};
 
-document.getElementById("myPP").onclick = () => {
+  if (typeof updateEconomyHUD === "function") {
+    updateEconomyHUD();
+  }
+
+  if (typeof refreshGeyuQuota === "function") {
+    refreshGeyuQuota();
+  }
+});
+
+document.getElementById("myPP")?.addEventListener("click", () => {
   if (!me()) return;
+
   openPage("profilePage");
-  renderProfile(me().id);
-};
+
+  if (typeof renderProfile === "function") {
+    renderProfile(me().id);
+  }
+});
 
 function openPage(id) {
   closeAllPages();
+
   const page = document.getElementById(id);
-  if (page) page.classList.add("open");
+
+  if (page) {
+    page.classList.add("open");
+  }
 }
 
 function closePage(id) {
   const page = document.getElementById(id);
-  if (page) page.classList.remove("open");
+
+  if (page) {
+    page.classList.remove("open");
+  }
 }
 
 function closeAllPages() {
