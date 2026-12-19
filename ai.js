@@ -75,8 +75,8 @@ function setAI(mode) {
 
   if (status) {
     status.textContent = selectedAI === "geyu"
-      ? "Geyu AI powered by Gemini"
-      : "Free AI - Gratis";
+      ? "Geyu AI powered by Gemini [mesin ai buatan]"
+      : "Free AI - Gratis Ai Tanpa Mesin";
   }
 
   if (modeSelector) {
@@ -196,7 +196,7 @@ async function generateWithGeyu(prompt) {
     );
   }
 
-  return data.html;
+  return data;
 }
 function previewGame(html) {
   lastGeneratedHtml = html;
@@ -236,26 +236,12 @@ async function generateGame() {
     return;
   }
 
-  const cost = window.AIModes[selectedGeyuMode].cost;
-
-  if (getJatah() < cost) {
-    return aiMessage(
-      "Jatah tidak cukup! Kumpulkan Yucon atau tukar 500 Yucon menjadi 1 jatah."
-    );
-  }
-
   if (button) {
     button.disabled = true;
     button.textContent = "Geyu sedang membuat game...";
   }
 
   // Potong jatah sementara. Jika generate gagal, kembalikan.
-  const paid = spendJatah(cost);
-
-  if (!paid) {
-    if (button) button.disabled = false;
-    return aiMessage("Jatah tidak cukup.");
-  }
 
   try {
     const html = await generateWithGeyu(prompt);
@@ -263,11 +249,10 @@ async function generateGame() {
     previewGame(html);
 
     aiMessage(
-      "Game berhasil dibuat! Jatah terpakai: " + cost
+      "Game berhasil dibuat! Jatah terpakai: " + result.cost
     );
 
   } catch (error) {
-    refundJatah(cost);
 
     console.error(error);
     aiMessage(error.message || "Geyu AI gagal membuat game.");
