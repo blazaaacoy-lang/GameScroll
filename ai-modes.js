@@ -7,7 +7,7 @@ window.AIProfiles = {
   free: {
     id: "free",
     name: "Free AI",
-    description: "Generator game lokal gratis."
+    description: "Generator lokal gratis."
   },
 
   geyu: {
@@ -19,23 +19,33 @@ window.AIProfiles = {
 
 window.AIModes = {
   free: {
-    tokenCost: 0,
-    quotaCost: 0
+    cost: 0,
+    name: "Free AI"
   },
 
-  geyu: {
-    tokenCost: 0,
-    quotaCost: 1
-  }
-};
+  berat: {
+    cost: 2,
+    name: "Berat",
+    instruction:
+      "Buat game dengan kualitas dan detail maksimal. " +
+      "Rancang gameplay lengkap, UI menarik, animasi halus, " +
+      "efek suara yang sesuai, karakter, background, dan sistem permainan " +
+      "yang konsisten. Berikan kode lengkap dan perhatikan setiap detail."
+  },
 
-window.buildSystemPrompt = function () {
-  return [
-    "You are Geyu AI, a game generator.",
-    "Create complete playable HTML games.",
-    "Return HTML only.",
-    "Include CSS and JavaScript.",
-    "Support mobile touch controls.",
-    "Do not return explanations or markdown."
-  ].join(" ");
+  sedang: {
+    cost: 1,
+    name: "Sedang",
+    instruction:
+      "Buat game berkualitas standar yang lengkap, playable, " +
+      "responsif, memiliki gameplay jelas dan tampilan menarik."
+  },
+
+  rendah: {
+    cost: 0.5,
+    name: "Rendah",
+    instruction:
+      "Buat implementasi sederhana berdasarkan prompt. " +
+      "Prioritaskan fitur inti dan struktur dasar game."
+  }
 };
