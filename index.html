@@ -1,33 +1,38 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Yugene!</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>GameScroll</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
 
-  <!-- AUTH -->
   <div id="authScreen">
     <h1>🎮 GameScroll</h1>
-    <p>Scroll game, main, like, follow, bikin game pake AI!</p>
+    <p>Scroll game, main, like, follow, dan bikin game!</p>
+
     <div class="auth-box">
-      <input id="authName" placeholder="Nama kamu" maxlength="20">
+      <input id="authName" placeholder="Nama pengguna" maxlength="20">
+      <input id="authEmail" type="email" placeholder="Email">
       <input id="authPass" type="password" placeholder="Password" maxlength="30">
-      <button class="btn" id="authBtn">Login / Daftar</button>
-      <div class="auth-toggle" id="authToggle">Belum punya akun? <span>Daftar</span></div>
+
+      <button class="btn" id="authBtn">Login</button>
+      <div class="auth-toggle" id="authToggle">
+        Belum punya akun? <span>Daftar</span>
+      </div>
     </div>
   </div>
 
-  <!-- MAIN -->
   <div id="main">
     <div class="topbar">
       <div class="logo">🎮 GameScroll</div>
       <div class="actions">
-        <div class="hud-pill" onclick="openPage('shopPage');renderShop()">💰 <span id="yuconHUD">0</span></div>
-        <button class="icon-btn" id="chatBtn" title="AI Chat">💬</button>
+        <div class="hud-pill" onclick="openPage('shopPage');renderShop()">
+          💰 <span id="yuconHUD">0</span>
+        </div>
         <button class="icon-btn" id="searchBtn">🔍</button>
         <button class="icon-btn" id="createBtn">➕</button>
         <img class="pp-small" id="myPP" src="" alt="PP">
@@ -37,14 +42,21 @@
     <div id="feed"></div>
 
     <div class="bottom-nav">
-      <div class="nav-item active" data-nav="feed"><div class="n-ico">🏠</div>Beranda</div>
-      <div class="nav-item" data-nav="search"><div class="n-ico">🔍</div>Cari</div>
-      <div class="nav-item" data-nav="create"><div class="n-ico">➕</div>Bikin</div>
-      <div class="nav-item" data-nav="profile"><div class="n-ico">👤</div>Profil</div>
+      <div class="nav-item active" data-nav="feed">
+        <div class="n-ico">🏠</div>Beranda
+      </div>
+      <div class="nav-item" data-nav="search">
+        <div class="n-ico">🔍</div>Cari
+      </div>
+      <div class="nav-item" data-nav="create">
+        <div class="n-ico">➕</div>Bikin
+      </div>
+      <div class="nav-item" data-nav="profile">
+        <div class="n-ico">👤</div>Profil
+      </div>
     </div>
   </div>
 
-  <!-- COMMENTS PANEL -->
   <div class="comments-panel" id="commentsPanel">
     <div class="comments-header">
       <span id="commentsTitle">Komentar</span>
@@ -57,19 +69,17 @@
     </div>
   </div>
 
-  <!-- SEARCH PAGE -->
   <div class="page" id="searchPage">
     <div class="page-header">
       <button class="icon-btn" onclick="closePage('searchPage')">←</button>
       <h2>Cari Game & Akun</h2>
     </div>
     <div class="search-bar">
-      <input id="searchInput" placeholder="Cari nama game atau akun...">
+      <input id="searchInput" placeholder="Cari game atau akun...">
     </div>
     <div class="page-body" id="searchResults"></div>
   </div>
 
-  <!-- PROFILE PAGE -->
   <div class="page" id="profilePage">
     <div class="page-header">
       <button class="icon-btn" onclick="closePage('profilePage')">←</button>
@@ -78,42 +88,77 @@
     <div class="page-body" id="profileBody"></div>
   </div>
 
-  <!-- CREATE PAGE -->
   <div class="page" id="createPage">
     <div class="page-header">
       <button class="icon-btn" onclick="closePage('createPage')">←</button>
-      <h2>Bikin Game (AI)</h2>
+      <h2>Bikin Game</h2>
     </div>
+
     <div class="page-body">
       <div class="create-panel">
+
         <div class="ai-selector">
-          <div class="ai-chip active" data-ai="claude">🤖 Claude</div>
-          <div class="ai-chip" data-ai="gemini">✨ Gemini</div>
+          <div class="ai-chip active" data-ai="free">
+            🆓 Free AI
+          </div>
+          <div class="ai-chip" data-ai="geyu">
+            ✨ Geyu AI
+          </div>
         </div>
+
+        <div id="aiBrand">
+          Geyu has been strengthened by Gemini
+        </div>
+
         <div class="token-display">
-          <div class="t-left">🪙 Token AI: <span class="t-num" id="tokenNum">1000</span></div>
-          <div style="font-size:11px;color:#888;">1 prompt = 50 token</div>
+          <div class="t-left">
+            🪙 Token: <span class="t-num" id="tokenNum">1000</span>
+          </div>
+          <div id="geyLimit">Geyu AI: memuat kuota...</div>
         </div>
-        <textarea id="promptInput" placeholder="Contoh: buatin game pencet tombol dapat duit, ada suara, background aesthetic"></textarea>
+
+        <textarea id="promptInput"
+          placeholder="Jelaskan game yang ingin kamu buat..."></textarea>
+
         <div class="img-pick">
-          <label class="file-btn">🖼️ BG<input type="file" id="bgFile" accept="image/*" hidden></label>
-          <label class="file-btn">🧑 Karakter<input type="file" id="charFile" accept="image/*" hidden></label>
+          <label class="file-btn">
+            🖼️ Background
+            <input type="file" id="bgFile" accept="image/*" hidden>
+          </label>
+          <label class="file-btn">
+            🧑 Karakter
+            <input type="file" id="charFile" accept="image/*" hidden>
+          </label>
         </div>
-        <div id="imgPreview" style="font-size:11px;color:#888;"></div>
-        <button class="btn" id="generateBtn">✨ Generate Game (50 token)</button>
-        <div class="preview-box" id="aiPreview">Hasil game akan muncul di sini...</div>
+
+        <div id="imgPreview"></div>
+
+        <button class="btn" id="generateBtn">
+          ✨ Generate Game
+        </button>
+
+        <div class="preview-box" id="aiPreview">
+          Hasil game akan muncul di sini...
+        </div>
+
         <div class="publish-fields">
           <input id="pubTitle" placeholder="Nama game">
-          <input id="pubBio" placeholder="Bio / deskripsi game">
-          <input id="pubThumb" placeholder="Thumbnail (emoji atau URL gambar)">
+          <input id="pubBio" placeholder="Deskripsi game">
+          <input id="pubThumb" placeholder="Thumbnail emoji">
         </div>
-        <button class="btn" id="publishBtn" style="background:linear-gradient(90deg,#22c55e,#16a34a);">🚀 Publish Game</button>
-        <button class="btn-secondary" id="clearDataBtn">🗑️ Refresh / Clear Data</button>
+
+        <button class="btn" id="publishBtn">
+          🚀 Publish Game
+        </button>
+
+        <button class="btn-secondary" id="clearDataBtn">
+          Bersihkan Draft
+        </button>
+
       </div>
     </div>
   </div>
 
-  <!-- PP GALLERY -->
   <div class="page" id="ppPage">
     <div class="page-header">
       <button class="icon-btn" onclick="closePage('ppPage')">←</button>
@@ -124,36 +169,6 @@
     </div>
   </div>
 
-  <!-- CHAT PAGE -->
-  <div class="page" id="chatPage">
-    <div class="page-header">
-      <button class="icon-btn" onclick="closePage('chatPage')">←</button>
-      <h2>AI Chat</h2>
-      <div class="economy-mini">
-        <span>🪙 <span id="yuconChatHUD">0</span></span>
-        <span>💎 <span id="chatTokenMini">0</span></span>
-      </div>
-    </div>
-    <div id="chatHeaderInfo" style="padding:10px 16px;font-size:12px;background:#12121a;border-bottom:1px solid #22222e;"></div>
-    <div class="chat-controls">
-      <div id="chatAISelect" class="ai-selector" style="padding:0 16px;">
-        <div class="ai-chip active" data-ai="claude">🤖 Claude</div>
-        <div class="ai-chip" data-ai="gemini">✨ Gemini</div>
-      </div>
-      <div id="chatModeSelect" class="ai-selector" style="padding:8px 16px 0;">
-        <div class="ai-chip" data-mode="rendah">🟢 Rendah</div>
-        <div class="ai-chip active" data-mode="sedang">🟡 Sedang</div>
-        <div class="ai-chip" data-mode="berat">🔴 Berat</div>
-      </div>
-    </div>
-    <div class="chat-list" id="chatList"></div>
-    <div class="chat-input-bar">
-      <textarea id="chatInput" placeholder="Ketik pesan... (contoh: halo / buatin game kucing aesthetic)" rows="1"></textarea>
-      <button class="btn" id="chatSendBtn" style="width:auto;padding:10px 16px;">Kirim</button>
-    </div>
-  </div>
-
-  <!-- TOKO TOKEN -->
   <div class="page" id="shopPage">
     <div class="page-header">
       <button class="icon-btn" onclick="closePage('shopPage')">←</button>
@@ -165,7 +180,11 @@
   <div class="toast" id="toast"></div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
+<script src="firebase-config.js"></script>
 <script src="storage.js"></script>
 <script src="auth.js"></script>
 <script src="games.js"></script>
@@ -179,5 +198,6 @@
 <script src="economy.js"></script>
 <script src="chat-ai.js"></script>
 <script src="app.js"></script>
+
 </body>
 </html>
