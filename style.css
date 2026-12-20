@@ -59,6 +59,11 @@ body { background:#0a0a12; color:#fff; overflow:hidden; height:100vh; touch-acti
 .act:active .ico { transform:scale(0.85); }
 .act .ico.liked { color:#ec4899; }
 .act .ico.faved { color:#fbbf24; }
+.restart-ico {
+  font-size: 25px !important;
+  color: #fff;
+  background: rgba(0,0,0,0.55);
+}
 .act .count { font-size:11px; font-weight:600; text-shadow:0 1px 3px #000; }
 
 /* Comments */
