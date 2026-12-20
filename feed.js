@@ -27,12 +27,6 @@ function renderFeed() {
           : `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#666;"><div style="font-size:64px;">${g.thumb || '🎮'}</div><div>${g.title}</div></div>`
         }
       </div>
-            <button
-        class="restart-game-btn"
-        onclick="restartGame('${g.id}')"
-        style="margin:8px;padding:8px 14px;border-radius:8px;cursor:pointer">
-        ↻ Restart Game
-      </button>
       <div class="post-info">
         <div class="creator" onclick="openProfile('${g.creatorId}')">
           <img src="${ppDataURL(creator.pp)}">
@@ -54,6 +48,10 @@ function renderFeed() {
         <div class="act" onclick="toggleFav('${g.id}',this)">
           <div class="ico ${faved?'faved':''}">⭐</div>
           <div class="count">${(g.favs||[]).length}</div>
+          <div class="act" onclick="restartGame('${g.id}')">
+  <div class="ico restart-ico">↻</div>
+  <div class="count">Restart</div>
+</div>
         </div>
       </div>
     `;
