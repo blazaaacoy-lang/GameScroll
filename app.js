@@ -93,10 +93,4 @@ function closeAllPages() {
   });
 }
 
-(function init() {
-  if (DB.session && DB.users[DB.session]) {
-    enterApp();
-  } else {
-    document.getElementById("authScreen").style.display = "flex";
-  }
-})();
+initAuth();
